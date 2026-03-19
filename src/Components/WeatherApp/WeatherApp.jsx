@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { advice, airQuality, cityAt, dayName, describe, loadWeather, searchCities, toSpeed, toTemp } from "../../weather";
+import { advice, airQuality, bestTime, cityAt, dayLength, dayName, describe, loadWeather, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, windFrom } from "../../weather";
 import "./WeatherApp.css";
 
 const LONDON = { id: "51.50853,-0.12574", name: "London", region: "England, United Kingdom", lat: 51.50853, lon: -0.12574 };
@@ -175,6 +175,7 @@ const WeatherApp = () => {
               <p>
                 {describe(data.current.code).label}, feels like {toTemp(data.current.feels, metric)}
               </p>
+              <p>{tomorrowText(data.days, metric)}</p>
             </div>
             <span className="big-icon">{describe(data.current.code, data.current.isDay).icon}</span>
           </section>
@@ -183,15 +184,18 @@ const WeatherApp = () => {
             {advice({ hours: data.hours, uv: data.days[0].uv, aqi: data.aqi }).map((tip) => (
               <li key={tip}>{tip}</li>
             ))}
+            {bestTime(data.hours) && <li>{bestTime(data.hours)}</li>}
           </ul>
 
           <section className="stats">
             <Stat label="Humidity" value={`${data.current.humidity}%`} />
-            <Stat label="Wind" value={toSpeed(data.current.wind, metric)} />
+            <Stat label="Wind" value={`${toSpeed(data.current.wind, metric)}${windFrom(data.current.windFrom)}`} />
             <Stat label="Pressure" value={`${Math.round(data.current.pressure)} hPa`} />
             <Stat label="Air quality" value={air ? `${air.value} · ${air.label}` : "-"} color={air?.color} />
+            <Stat label="UV index" value={uvLevel(data.days[0].uv)} />
             <Stat label="Sunrise" value={data.days[0].sunrise.slice(11)} />
             <Stat label="Sunset" value={data.days[0].sunset.slice(11)} />
+            <Stat label="Daylight" value={dayLength(data.days[0].sunrise, data.days[0].sunset)} />
           </section>
 
           <section className="hours" aria-label="Next 24 hours">

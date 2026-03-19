@@ -16,7 +16,9 @@ Weather sites show many numbers and many ads. Most people only want to know what
 
 - Current weather, the next hours and a seven-day forecast
 - Air quality and UV index
+- Wind direction, and how tomorrow compares with today
 - Plain advice, such as taking an umbrella or using sunscreen
+- The best hours of the day to be outside
 - Search with suggestions, saved cities and "use my location"
 - Celsius or Fahrenheit
 

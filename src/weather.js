@@ -68,7 +68,7 @@ export async function loadWeather({ lat, lon }) {
   const [forecast, air] = await Promise.all([
     getJson(
       `https://api.open-meteo.com/v1/forecast?${place}&forecast_days=7` +
-        "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,pressure_msl,wind_speed_10m" +
+        "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m" +
         "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,is_day" +
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max"
     ),
@@ -83,6 +83,7 @@ export async function loadWeather({ lat, lon }) {
       feels: current.apparent_temperature,
       humidity: current.relative_humidity_2m,
       wind: current.wind_speed_10m,
+      windFrom: current.wind_direction_10m,
       clouds: current.cloud_cover,
       pressure: current.pressure_msl,
       code: current.weather_code,
@@ -116,3 +117,41 @@ export const toTemp = (celsius, metric) => `${Math.round(metric ? celsius : cels
 export const toSpeed = (kmh, metric) => (metric ? `${Math.round(kmh)} km/h` : `${Math.round(kmh / 1.609344)} mph`);
 export const dayName = (date, index) =>
   index === 0 ? "Today" : new Date(`${date}T12:00:00Z`).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
+
+/** WHO names for the UV index */
+export function uvLevel(uv) {
+  if (uv == null) return "-";
+  const value = Math.round(uv);
+  const [, label] = [[3, "Low"], [6, "Moderate"], [8, "High"], [11, "Very high"], [Infinity, "Extreme"]].find(([limit]) => value < limit);
+  return `${value} · ${label}`;
+}
+
+export const windFrom = (degrees) =>
+  degrees == null ? "" : ` from ${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8]}`;
+
+export function tomorrowText([today, tomorrow] = [], metric = true) {
+  if (!tomorrow) return "";
+  const change = Math.round((tomorrow.max - today.max) * (metric ? 1 : 1.8));
+  if (Math.abs(change) < 2) return "Tomorrow will be about as warm as today.";
+  return `Tomorrow will be ${Math.abs(change)}° ${change > 0 ? "warmer" : "colder"} than today.`;
+}
+
+/** Both times are local times of the city, so they are compared as if they were UTC. */
+export function dayLength(sunrise, sunset) {
+  const minutes = Math.round((Date.parse(`${sunset}Z`) - Date.parse(`${sunrise}Z`)) / 60000);
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** The longest dry, mild and calm stretch of daylight in the next 24 hours, at least two hours long. */
+export function bestTime(hours) {
+  let best = [];
+  let run = [];
+  for (const hour of hours) {
+    const nice = hour.isDay && hour.rain < 30 && hour.wind < 30 && hour.feels >= 10 && hour.feels <= 32;
+    run = nice ? [...run, hour] : [];
+    if (run.length > best.length) best = run;
+  }
+  if (best.length < 2) return "";
+  const end = (Number(best.at(-1).time.slice(11, 13)) + 1) % 24;
+  return `Best time to be outside: ${best[0].time.slice(11, 16)} to ${String(end).padStart(2, "0")}:00.`;
+}

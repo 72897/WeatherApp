@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
-import { advice, toSpeed } from "./weather";
+import * as rules from "./weather";
+
+const { advice, toSpeed } = rules;
 
 const hourly = Array.from({ length: 30 }, (_, i) => i);
 const forecast = (temp) => ({
@@ -63,4 +65,32 @@ test("switches units", async () => {
 test("gives rain advice", () => {
   const hours = [{ time: "2024-05-01T09:00", rain: 70, feels: 20, wind: 1 }];
   expect(advice({ hours, uv: 1, aqi: 1 })).toEqual(["Take an umbrella: rain is likely around 09:00."]);
+});
+
+test("names the UV index", () => {
+  expect([0, 2.6, 7, 10, 12, null].map(rules.uvLevel)).toEqual(["0 · Low", "3 · Moderate", "7 · High", "10 · Very high", "12 · Extreme", "-"]);
+});
+
+test("turns degrees into a wind direction", () => {
+  expect([0, 50, 180, 337, 350].map(rules.windFrom)).toEqual([" from N", " from NE", " from S", " from NW", " from N"]);
+  expect(rules.windFrom(undefined)).toBe("");
+});
+
+test("compares tomorrow with today", () => {
+  expect(rules.tomorrowText([{ max: 30 }, { max: 25 }])).toBe("Tomorrow will be 5° colder than today.");
+  expect(rules.tomorrowText([{ max: 20 }, { max: 25 }], false)).toBe("Tomorrow will be 9° warmer than today.");
+  expect(rules.tomorrowText([{ max: 20 }, { max: 21 }])).toContain("about as warm");
+  expect(rules.tomorrowText([{ max: 20 }])).toBe("");
+});
+
+test("works out the length of the day", () => {
+  expect(rules.dayLength("2024-05-01T05:30", "2024-05-01T18:45")).toBe("13 h 15 min");
+});
+
+test("finds the longest nice stretch of the day", () => {
+  const hour = (h, change) => ({ time: `2024-05-01T${String(h).padStart(2, "0")}:00`, isDay: true, rain: 0, wind: 5, feels: 22, ...change });
+  const hours = [hour(8), hour(9), hour(10, { rain: 80 }), hour(11), hour(12), hour(13), hour(14, { feels: 40 }), hour(20, { isDay: false })];
+  expect(rules.bestTime(hours)).toBe("Best time to be outside: 11:00 to 14:00.");
+  expect(rules.bestTime([hour(8)])).toBe("");
+  expect(rules.bestTime([])).toBe("");
 });
