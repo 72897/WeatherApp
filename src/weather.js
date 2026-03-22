@@ -155,3 +155,10 @@ export function bestTime(hours) {
   const end = (Number(best.at(-1).time.slice(11, 13)) + 1) % 24;
   return `Best time to be outside: ${best[0].time.slice(11, 16)} to ${String(end).padStart(2, "0")}:00.`;
 }
+
+/** Humidity alone says little: 80% is fine at 10 degrees and sticky at 30. The dew point covers both. */
+export function comfort(temp, humidity) {
+  const g = Math.log(humidity / 100) + (17.62 * temp) / (243.12 + temp);
+  const dewPoint = (243.12 * g) / (17.62 - g);
+  return dewPoint < 10 ? "dry" : dewPoint < 16 ? "pleasant" : dewPoint < 21 ? "humid" : "sticky";
+}

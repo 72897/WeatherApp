@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { advice, airQuality, bestTime, cityAt, dayLength, dayName, describe, loadWeather, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, windFrom } from "../../weather";
+import { advice, airQuality, bestTime, cityAt, comfort, dayLength, dayName, describe, loadWeather, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, windFrom } from "../../weather";
 import "./WeatherApp.css";
 
 const LONDON = { id: "51.50853,-0.12574", name: "London", region: "England, United Kingdom", lat: 51.50853, lon: -0.12574 };
@@ -204,7 +204,7 @@ const WeatherApp = () => {
           </ul>
 
           <section className="stats">
-            <Stat label="Humidity" value={`${data.current.humidity}%`} />
+            <Stat label="Humidity" value={`${data.current.humidity}%, ${comfort(data.current.temp, data.current.humidity)}`} />
             <Stat label="Wind" value={`${toSpeed(data.current.wind, metric)}${windFrom(data.current.windFrom)}`} />
             <Stat label="Pressure" value={`${Math.round(data.current.pressure)} hPa`} />
             <Stat label="Air quality" value={air ? `${air.value} · ${air.label}` : "-"} color={air?.color} />

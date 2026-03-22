@@ -118,3 +118,8 @@ test("loads new weather after 15 minutes", () => {
     vi.useRealTimers();
   }
 });
+
+test("tells how humid the air feels", () => {
+  expect([rules.comfort(20, 30), rules.comfort(22, 60), rules.comfort(25, 70), rules.comfort(30, 80)]).toEqual(["dry", "pleasant", "humid", "sticky"]);
+  expect(rules.comfort(10, 80)).toBe("dry");
+});
