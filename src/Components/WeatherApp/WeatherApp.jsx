@@ -36,9 +36,12 @@ const WeatherApp = () => {
   const load = useCallback(async (city) => {
     try {
       const data = await loadWeather(city);
+      const saved = { ...read("weatherCache", {}), [city.id]: { data, at: Date.now() } };
+      localStorage.setItem("weatherCache", JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-10))));
       setWeather((all) => ({ ...all, [city.id]: { data } }));
     } catch (err) {
-      setWeather((all) => ({ ...all, [city.id]: { error: err.message } }));
+      const last = read("weatherCache", {})[city.id];
+      setWeather((all) => ({ ...all, [city.id]: last ? { data: last.data, savedAt: last.at } : { error: err.message } }));
     }
   }, []);
 
@@ -47,6 +50,11 @@ const WeatherApp = () => {
     // Only the cities saved from the last visit; new ones are loaded when added
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => !document.hidden && cities.forEach(load), 15 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [cities, load]);
 
   // Suggestions while typing
   useEffect(() => {
@@ -156,6 +164,14 @@ const WeatherApp = () => {
 
       {!active && <p className="empty">Search for a city to begin.</p>}
       {active && !entry && <p className="empty">Loading...</p>}
+      {entry?.savedAt && (
+        <p role="status">
+          Could not load new data. This is the weather from {new Date(entry.savedAt).toLocaleString()}.{" "}
+          <button type="button" onClick={() => load(active)}>
+            Load again
+          </button>
+        </p>
+      )}
       {entry?.error && (
         <p role="alert">
           {entry.error}{" "}

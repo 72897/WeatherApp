@@ -94,3 +94,27 @@ test("finds the longest nice stretch of the day", () => {
   expect(rules.bestTime([hour(8)])).toBe("");
   expect(rules.bestTime([])).toBe("");
 });
+
+test("shows the last known weather when the service cannot be reached", async () => {
+  const first = render(<App />);
+  await screen.findByText("36 km/h");
+  first.unmount();
+  global.fetch = vi.fn(async () => {
+    throw new Error("offline");
+  });
+  render(<App />);
+  expect(await screen.findByRole("status")).toHaveTextContent("Could not load new data");
+  expect(screen.getByText("36 km/h")).toBeInTheDocument();
+});
+
+test("loads new weather after 15 minutes", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    render(<App />);
+    const calls = global.fetch.mock.calls.length;
+    vi.advanceTimersByTime(15 * 60 * 1000);
+    expect(global.fetch.mock.calls.length).toBe(calls * 2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

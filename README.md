@@ -20,6 +20,7 @@ Weather sites show many numbers and many ads. Most people only want to know what
 - Plain advice, such as taking an umbrella or using sunscreen
 - The best hours of the day to be outside
 - Search with suggestions, saved cities and "use my location"
+- The last known weather stays visible without a connection
 - Celsius or Fahrenheit
 
 ## Built with
