@@ -1,113 +1,228 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { advice, airQuality, cityAt, dayName, describe, loadWeather, searchCities, toSpeed, toTemp } from "../../weather";
 import "./WeatherApp.css";
 
-import clear_icon from "../Assets/clear.png";
-import cloud_icon from "../Assets/cloud.png";
-import drizzle_icon from "../Assets/drizzle.png";
-import humidity_icon from "../Assets/humidity.png";
-import rain_icon from "../Assets/rain.png";
-import search_icon from "../Assets/search.png";
-import snow_icon from "../Assets/snow.png";
-import wind_icon from "../Assets/wind.png";
+const LONDON = { id: "51.50853,-0.12574", name: "London", region: "England, United Kingdom", lat: 51.50853, lon: -0.12574 };
+const MAX_COMPARE = 4;
 
-// OpenWeather icon codes: https://openweathermap.org/weather-conditions
-const ICONS = {
-  "01": clear_icon,
-  "02": cloud_icon,
-  "03": cloud_icon,
-  "04": cloud_icon,
-  "09": drizzle_icon,
-  10: rain_icon,
-  11: rain_icon,
-  13: snow_icon,
-  50: cloud_icon,
+const read = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
 };
 
+const Stat = ({ label, value, color }) => (
+  <div className="stat">
+    <small>{label}</small>
+    <strong style={{ color }}>{value}</strong>
+  </div>
+);
+
 const WeatherApp = () => {
-  const api_key = "1a580cbbe66e3cade619875ef3c93f2f";
-
-  const [city, setCity] = useState("");
-  const [weather, setWeather] = useState(null);
+  const [cities, setCities] = useState(() => read("weatherCities", [LONDON]));
+  const [activeId, setActiveId] = useState(() => cities[0]?.id);
+  const [weather, setWeather] = useState({}); // city id -> { data } or { error }
+  const [metric, setMetric] = useState(() => read("weatherMetric", true));
+  const [text, setText] = useState("");
+  const [matches, setMatches] = useState([]);
   const [error, setError] = useState("");
+  const latestSearch = useRef(0);
 
-  const search = async (name) => {
-    const query = name.trim();
-    if (query === "") return;
-    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(query)}&units=metric&appid=${api_key}`;
+  useEffect(() => localStorage.setItem("weatherCities", JSON.stringify(cities)), [cities]);
+  useEffect(() => localStorage.setItem("weatherMetric", JSON.stringify(metric)), [metric]);
+
+  const load = useCallback(async (city) => {
     try {
-      const response = await fetch(url);
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to load weather");
-      }
-      setWeather({
-        name: data.name,
-        temp: Math.round(data.main.temp),
-        humidity: data.main.humidity,
-        wind: Math.round(data.wind.speed * 3.6), // m/s to km/h
-        icon: ICONS[data.weather[0].icon.slice(0, 2)] || cloud_icon,
-      });
-      setError("");
+      const data = await loadWeather(city);
+      setWeather((all) => ({ ...all, [city.id]: { data } }));
+    } catch (err) {
+      setWeather((all) => ({ ...all, [city.id]: { error: err.message } }));
+    }
+  }, []);
+
+  useEffect(() => {
+    cities.forEach(load);
+    // Only the cities saved from the last visit; new ones are loaded when added
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Suggestions while typing
+  useEffect(() => {
+    const id = ++latestSearch.current;
+    if (text.trim().length < 2) {
+      setMatches([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      const found = await searchCities(text.trim()).catch(() => []);
+      if (id === latestSearch.current) setMatches(found);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const addCity = (city) => {
+    setText("");
+    setMatches([]);
+    setError("");
+    setActiveId(city.id);
+    if (cities.some((item) => item.id === city.id)) return;
+    // The oldest city makes room when the comparison is full
+    setCities((all) => [...all, city].slice(-MAX_COMPARE));
+    load(city);
+  };
+
+  const search = async (event) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    latestSearch.current++;
+    try {
+      const [first] = await searchCities(text.trim());
+      if (first) addCity(first);
+      else setError(`No city called "${text.trim()}" was found`);
     } catch (err) {
       setError(err.message);
     }
   };
 
-  useEffect(() => {
-    search("London");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const locate = () => {
+    if (!navigator.geolocation) {
+      setError("This browser cannot share your location");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => addCity(await cityAt(coords.latitude, coords.longitude)),
+      () => setError("Location access was denied")
+    );
+  };
+
+  const removeCity = (id) => {
+    const rest = cities.filter((city) => city.id !== id);
+    setCities(rest);
+    if (id === activeId) setActiveId(rest[0]?.id);
+  };
+
+  const active = cities.find((city) => city.id === activeId);
+  const entry = weather[activeId];
+  const data = entry?.data;
+  const air = airQuality(data?.aqi);
 
   return (
-    <div className="container">
-      <div className="top-bar">
-        <input
-          type="text"
-          className="cityInput"
-          placeholder="Search"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") search(city);
-          }}
-        />
-        <div
-          className="search-icon"
-          onClick={() => {
-            search(city);
-          }}
-        >
-          <img src={search_icon} alt="" />
-        </div>
-      </div>
-      {error && (
-        <p role="alert" style={{ color: "#fff", textAlign: "center" }}>
-          {error}
+    <main className="weather">
+      <header>
+        <h1>Weather</h1>
+        <button type="button" onClick={() => setMetric(!metric)}>
+          {metric ? "Show °F" : "Show °C"}
+        </button>
+      </header>
+
+      <form onSubmit={search} role="search">
+        <input type="search" placeholder="Search" aria-label="City" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit">Add city</button>
+        <button type="button" onClick={locate}>
+          My location
+        </button>
+      </form>
+      {matches.length > 0 && (
+        <ul className="matches">
+          {matches.map((city) => (
+            <li key={city.id}>
+              <button type="button" onClick={() => addCity(city)}>
+                {city.name}, {city.region}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert">{error}</p>}
+
+      <section className="compare" aria-label="Compare cities">
+        {cities.map((city) => {
+          const now = weather[city.id]?.data?.current;
+          return (
+            <div key={city.id} className={`city ${city.id === activeId ? "active" : ""}`}>
+              <button type="button" className="pick" onClick={() => setActiveId(city.id)}>
+                <span>{city.name}</span>
+                <strong>{now ? `${describe(now.code, now.isDay).icon} ${toTemp(now.temp, metric)}` : "..."}</strong>
+              </button>
+              <button type="button" className="remove" aria-label={`Remove ${city.name}`} onClick={() => removeCity(city.id)}>
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </section>
+
+      {!active && <p className="empty">Search for a city to begin.</p>}
+      {active && !entry && <p className="empty">Loading...</p>}
+      {entry?.error && (
+        <p role="alert">
+          {entry.error}{" "}
+          <button type="button" onClick={() => load(active)}>
+            Try again
+          </button>
         </p>
       )}
-      <div className="weather-image">
-        <img src={weather?.icon || cloud_icon} alt="" />
-      </div>
-      <div className="weather-temp">{weather ? `${weather.temp}°C` : "--"}</div>
-      <div className="weather-location">{weather?.name || "Search for a city"}</div>
-      <div className="data-container">
-        <div className="element">
-          <img src={humidity_icon} alt="" className="icon" />
-          <div className="data">
-            <div className="humidity-percent">{weather ? `${weather.humidity}%` : "--"}</div>
-            <div className="text">Humidity</div>
-          </div>
-        </div>
 
-        <div className="element">
-          <img src={wind_icon} alt="" className="icon" />
-          <div className="data">
-            <div className="wind-rate">{weather ? `${weather.wind} km/h` : "--"}</div>
-            <div className="text">Wind Speed</div>
-          </div>
-        </div>
-      </div>
-    </div>
+      {active && data && (
+        <>
+          <section className="now">
+            <div>
+              <h2>{active.name}</h2>
+              <p>{active.region}</p>
+              <p className="temp">{toTemp(data.current.temp, metric)}</p>
+              <p>
+                {describe(data.current.code).label}, feels like {toTemp(data.current.feels, metric)}
+              </p>
+            </div>
+            <span className="big-icon">{describe(data.current.code, data.current.isDay).icon}</span>
+          </section>
+
+          <ul className="tips">
+            {advice({ hours: data.hours, uv: data.days[0].uv, aqi: data.aqi }).map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+
+          <section className="stats">
+            <Stat label="Humidity" value={`${data.current.humidity}%`} />
+            <Stat label="Wind" value={toSpeed(data.current.wind, metric)} />
+            <Stat label="Pressure" value={`${Math.round(data.current.pressure)} hPa`} />
+            <Stat label="Air quality" value={air ? `${air.value} · ${air.label}` : "-"} color={air?.color} />
+            <Stat label="Sunrise" value={data.days[0].sunrise.slice(11)} />
+            <Stat label="Sunset" value={data.days[0].sunset.slice(11)} />
+          </section>
+
+          <section className="hours" aria-label="Next 24 hours">
+            {data.hours.map((hour, i) => (
+              <div key={hour.time}>
+                <small>{i ? hour.time.slice(11) : "Now"}</small>
+                <span>{describe(hour.code, hour.isDay).icon}</span>
+                <strong>{toTemp(hour.temp, metric)}</strong>
+                <small>{hour.rain}%</small>
+              </div>
+            ))}
+          </section>
+
+          <section className="days" aria-label="7 day forecast">
+            {data.days.map((day, i) => (
+              <div key={day.date}>
+                <span>{dayName(day.date, i)}</span>
+                <span title={describe(day.code).label}>{describe(day.code).icon}</span>
+                <small>{day.rain}% rain</small>
+                <strong>
+                  {toTemp(day.min, metric)} / {toTemp(day.max, metric)}
+                </strong>
+              </div>
+            ))}
+          </section>
+          <footer>
+            Data by <a href="https://open-meteo.com/">Open-Meteo.com</a>
+          </footer>
+        </>
+      )}
+    </main>
   );
 };
 
