@@ -162,3 +162,11 @@ export function comfort(temp, humidity) {
   const dewPoint = (243.12 * g) / (17.62 - g);
   return dewPoint < 10 ? "dry" : dewPoint < 16 ? "pleasant" : dewPoint < 21 ? "humid" : "sticky";
 }
+
+export function rainText(hours) {
+  const first = hours.findIndex((hour) => hour.rain >= 50);
+  if (first === -1) return "No rain expected in the next 24 hours.";
+  if (first > 0) return `Dry until about ${hours[first].time.slice(11, 16)}.`;
+  const stop = hours.find((hour) => hour.rain < 50);
+  return stop ? `The rain should stop around ${stop.time.slice(11, 16)}.` : "Rain is likely all day.";
+}
