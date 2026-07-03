@@ -131,3 +131,14 @@ test("tells when rain starts or stops", () => {
   expect(rules.rainText(hours(70, 60))).toBe("Rain is likely all day.");
   expect(rules.rainText(hours(0, 49))).toContain("No rain");
 });
+
+test("sums up the week", () => {
+  const days = [
+    { date: "2024-05-01", max: 30, rain: 10 },
+    { date: "2024-05-02", max: 33, rain: 0 },
+    { date: "2024-05-03", max: 28, rain: 80 },
+  ];
+  expect(rules.weekSummary(days)).toBe("Warmest: Thu (33°). Rain is most likely: Fri (80%).");
+  expect(rules.weekSummary(days.map((day) => ({ ...day, rain: 0 })), false)).toBe("Warmest: Thu (91°). No rain in sight.");
+  expect(rules.weekSummary(days.slice(0, 1))).toBe("");
+});

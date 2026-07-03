@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { advice, airQuality, bestTime, cityAt, comfort, dayLength, dayName, describe, loadWeather, rainText, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, windFrom } from "../../weather";
+import { advice, airQuality, bestTime, cityAt, comfort, dayLength, dayName, describe, loadWeather, rainText, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, weekSummary, windFrom } from "../../weather";
 import "./WeatherApp.css";
 
 const LONDON = { id: "51.50853,-0.12574", name: "London", region: "England, United Kingdom", lat: 51.50853, lon: -0.12574 };
@@ -226,6 +226,7 @@ const WeatherApp = () => {
             ))}
           </section>
 
+          <p>{weekSummary(data.days, metric)}</p>
           <section className="days" aria-label="7 day forecast">
             {data.days.map((day, i) => (
               <div key={day.date}>

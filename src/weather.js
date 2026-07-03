@@ -170,3 +170,11 @@ export function rainText(hours) {
   const stop = hours.find((hour) => hour.rain < 50);
   return stop ? `The rain should stop around ${stop.time.slice(11, 16)}.` : "Rain is likely all day.";
 }
+
+export function weekSummary(days, metric = true) {
+  if (days.length < 2) return "";
+  const top = (key) => days.reduce((best, day, i) => (day[key] > days[best][key] ? i : best), 0);
+  const [warm, wet] = [top("max"), top("rain")];
+  const rain = days[wet].rain ? `Rain is most likely: ${dayName(days[wet].date, wet)} (${days[wet].rain}%).` : "No rain in sight.";
+  return `Warmest: ${dayName(days[warm].date, warm)} (${toTemp(days[warm].max, metric)}). ${rain}`;
+}
