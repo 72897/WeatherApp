@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { advice, airQuality, bestTime, cityAt, comfort, dayLength, dayName, describe, loadWeather, rainText, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, weekSummary, windFrom } from "../../weather";
+import { advice, airQuality, bestTime, cityAt, comfort, dayLength, dayName, describe, loadWeather, moveFirst, rainText, searchCities, tomorrowText, toSpeed, toTemp, uvLevel, weekSummary, windFrom } from "../../weather";
 import "./WeatherApp.css";
 
 const LONDON = { id: "51.50853,-0.12574", name: "London", region: "England, United Kingdom", lat: 51.50853, lon: -0.12574 };
@@ -187,6 +187,11 @@ const WeatherApp = () => {
             <div>
               <h2>{active.name}</h2>
               <p>{active.region}</p>
+              {cities[0].id !== active.id && (
+                <button type="button" onClick={() => setCities((all) => moveFirst(all, active.id))}>
+                  Open this city first
+                </button>
+              )}
               <p className="temp">{toTemp(data.current.temp, metric)}</p>
               <p>
                 {describe(data.current.code).label}, feels like {toTemp(data.current.feels, metric)}

@@ -178,3 +178,5 @@ export function weekSummary(days, metric = true) {
   const rain = days[wet].rain ? `Rain is most likely: ${dayName(days[wet].date, wet)} (${days[wet].rain}%).` : "No rain in sight.";
   return `Warmest: ${dayName(days[warm].date, warm)} (${toTemp(days[warm].max, metric)}). ${rain}`;
 }
+
+export const moveFirst = (cities, id) => cities.toSorted((a, b) => Number(b.id === id) - Number(a.id === id));

@@ -142,3 +142,9 @@ test("sums up the week", () => {
   expect(rules.weekSummary(days.map((day) => ({ ...day, rain: 0 })), false)).toBe("Warmest: Thu (91°). No rain in sight.");
   expect(rules.weekSummary(days.slice(0, 1))).toBe("");
 });
+
+test("a city can be moved to the front", () => {
+  const cities = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  expect(rules.moveFirst(cities, "c").map((city) => city.id)).toEqual(["c", "a", "b"]);
+  expect(rules.moveFirst(cities, "x")).toEqual(cities);
+});
